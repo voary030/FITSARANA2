@@ -1,0 +1,15 @@
+import{t as e}from"./client-CLiyNcGD.js";var t={async create(t){try{return(await e.post(`/order_histories`,t)).data}catch(e){throw console.error(`Erreur lors de la création de l'historique de commande:`,e),e}},async patch(t,n){try{return(await e.patch(`/order_histories/${t}`,n)).data}catch(e){throw console.error(`Erreur lors du patch de l'order_history ${t}:`,e),e}},async getByOrderId(t){try{return(await e.get(`/order_histories?display=full&filter[id_order]=${t}&sort=[id_DESC]`)).data}catch(e){throw console.error(`Erreur récupération order_histories pour commande ${t}:`,e),e}}},n=e=>{try{let t=new DOMParser().parseFromString(e,`text/xml`),n=[];return t.querySelectorAll(`order_history`).forEach(e=>{n.push({id:parseInt(e.querySelector(`id`)?.textContent||`0`),id_employee:parseInt(e.querySelector(`id_employee`)?.textContent||`0`),id_order_state:parseInt(e.querySelector(`id_order_state`)?.textContent||`0`),id_order:parseInt(e.querySelector(`id_order`)?.textContent||`0`),date_add:e.querySelector(`date_add`)?.textContent||``})}),n}catch(e){return console.error(`Erreur parsing order_history XML:`,e),[]}},r={async changeOrderState(e,n,r=1,i){try{let a=`<?xml version="1.0" encoding="UTF-8"?>
+            <prestashop xmlns:xlink="http://www.w3.org/1999/xlink">
+                <order_history>
+                    <id_employee><![CDATA[${r}]]></id_employee>
+                    <id_order_state><![CDATA[${n}]]></id_order_state>
+                    <id_order><![CDATA[${e}]]></id_order>
+                    <date_add><![CDATA[${i||new Date().toISOString().slice(0,19).replace(`T`,` `)}]]></date_add>
+                </order_history>
+            </prestashop>`.trim(),o=await t.create(a),s=new DOMParser().parseFromString(o,`text/xml`).querySelector(`order_history`);return s?{id:parseInt(s.querySelector(`id`)?.textContent||`0`),id_employee:parseInt(s.querySelector(`id_employee`)?.textContent||`0`),id_order_state:parseInt(s.querySelector(`id_order_state`)?.textContent||`0`),id_order:parseInt(s.querySelector(`id_order`)?.textContent||`0`),date_add:s.querySelector(`date_add`)?.textContent||``}:void 0}catch(t){throw console.error(`Erreur changement état commande ${e} → ${n}:`,t),t}},async getByOrderId(e){try{return n(await t.getByOrderId(e))}catch(t){return console.error(`Erreur récupération historique commande ${e}:`,t),[]}},async updateOrderHistoriesDate(e,n){try{let r=n.split(`/`);if(r.length!==3)return;let i=`${r[2]}-${r[1]}-${r[0]} 12:00:00`,a=await this.getByOrderId(e);for(let e of a){if(!e.id)continue;let n=`<?xml version="1.0" encoding="UTF-8"?>
+                <prestashop xmlns:xlink="http://www.w3.org/1999/xlink">
+                    <order_history>
+                        <id>${e.id}</id>
+                        <date_add><![CDATA[${i}]]></date_add>
+                    </order_history>
+                </prestashop>`.trim();await t.patch(e.id,n)}}catch(t){console.error(`Erreur lors de la mise à jour de la date de l'historique pour la commande ${e}:`,t)}}};export{r as t};
