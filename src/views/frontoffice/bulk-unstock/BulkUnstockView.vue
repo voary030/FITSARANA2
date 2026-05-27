@@ -6,9 +6,13 @@ import type { Category } from '@/types/category'
 
 const categories = ref<Category[]>([])
 const selectedCategoryId = ref<number | null>(null)
+const selectedCategoryIdAdd = ref<number | null>(null)
 const quantityToRemove = ref<number | null>(null)
+const quantityToAdd = ref<number | null>(null)
+const limite = ref<number | null>(null)
 const loading = ref(false)
 const processingResult = ref<BulkUnstockResult | null>(null)
+const processingResultAdd = ref<BulkUnstockResult | null>(null)
 const error = ref<string | null>(null)
 
 const fetchCategories = async () => {
@@ -30,7 +34,7 @@ const handleSubmit = async () => {
         return
     }
 
-    if (quantityToRemove.value === null || quantityToRemove.value < 0) {
+    if (quantityToRemove.value === null || quantityToRemove.value < 0 ) {
         error.value = 'Veuillez entrer une quantité valide'
         return
     }
@@ -43,17 +47,37 @@ const handleSubmit = async () => {
     loading.value = true
     try {
         const selectedCategory = categories.value.find(c => c.id === selectedCategoryId.value)
+        const selectedCategoryAdd = categories.value.find(c => c.id === selectedCategoryIdAdd.value)
         if (!selectedCategory) {
             error.value = 'Catégorie non trouvée'
             return
         }
+
+        const result2 = await BulkUnstockService.performBulkAdd(
+            selectedCategoryIdAdd.value,
+            selectedCategoryAdd.name,
+            Math.floor(quantityToAdd.value),
+            Math.floor(limite.value) 
+        )
 
         const result = await BulkUnstockService.performBulkUnstock(
             selectedCategoryId.value,
             selectedCategory.name,
             Math.floor(quantityToRemove.value)
         )
+        
 
+
+        // const result = await BulkUnstockService.performBulkUnstock(
+        //     selectedCategoryId.value,
+        //     selectedCategory.name,
+        //     selectedCategoryIdAdd.value,
+        //     selectedCategoryAdd.name,
+        //     Math.floor(quantityToRemove.value),
+        //     Math.floor(quantityToAdd.value)
+        // )
+
+        processingResultAdd.value = result2
         processingResult.value = result
     } catch (err) {
         console.error('Erreur lors du déstockage:', err)
@@ -65,7 +89,9 @@ const handleSubmit = async () => {
 
 const resetForm = () => {
     selectedCategoryId.value = null
+    selectedCategoryIdAdd.value = null
     quantityToRemove.value = null
+    quantityToAdd.value = null
     processingResult.value = null
     error.value = null
 }
@@ -79,9 +105,33 @@ onMounted(() => {
     <div class="bulk-unstock-container">
         <!-- Formulaire de déstockage -->
         <div v-if="!processingResult" class="form-section">
-            <h1>Déstockage en masse par catégorie</h1>
-
             <form @submit.prevent="handleSubmit" class="unstock-form">
+                <h1>ADD STOCK</h1>
+                <!-- Sélection de la catégorie -->
+                <div class="form-group">
+                    <label for="category-select">Catégorie *</label>
+                    <select id="category-select" v-model.number="selectedCategoryIdAdd" class="form-control"
+                        :disabled="loading" required>
+                        <option :value="null">-- Sélectionner une catégorie --</option>
+                        <option v-for="cat in categories" :key="cat.id" :value="cat.id">
+                            {{ cat.name }}
+                        </option>
+                    </select>
+                </div>
+
+                <!-- Quantité à retirer -->
+                <div class="form-group">
+                    <label for="quantity-input">Quantité à Ajouter *</label>
+                    <input id="quantity-input" v-model.number="quantityToAdd" type="number" class="form-control"
+                        min="0" step="1" :disabled="loading" placeholder="Entrez la quantité" required />
+                </div>
+                <div class="form-group">
+                    <label for="quantity-input">Limites</label>
+                    <input id="quantity-input" v-model.number="limite" type="number" class="form-control"
+                        min="0" step="1" :disabled="loading" placeholder="Entrez la limite" required />
+                </div>
+
+                <h1>REMOVE STOCK</h1>
                 <!-- Sélection de la catégorie -->
                 <div class="form-group">
                     <label for="category-select">Catégorie *</label>
@@ -109,7 +159,7 @@ onMounted(() => {
                 <!-- Boutons -->
                 <div class="form-actions">
                     <button type="submit" class="btn btn-primary"
-                        :disabled="loading || !selectedCategoryId || !quantityToRemove">
+                        :disabled="loading">
                         <span v-if="!loading">Valider</span>
                         <span v-else>Traitement en cours...</span>
                     </button>
@@ -119,6 +169,68 @@ onMounted(() => {
 
         <!-- Page de résumé -->
         <div v-else class="summary-section">
+            <h1>Résumé du Ajout</h1>
+
+            <!-- Indicateurs -->
+            <div class="indicators">
+                <div class="indicator-card">
+                    <div class="indicator-label">Catégorie</div>
+                    <div class="indicator-value">{{ processingResultAdd.category_name }}</div>
+                </div>
+
+                <div class="indicator-card">
+                    <div class="indicator-label">Nombre de produits</div>
+                    <div class="indicator-value">{{ processingResultAdd.details.length }}</div>
+                </div>
+
+                <div class="indicator-card">
+                    <div class="indicator-label">Quantité demandée</div>
+                    <div class="indicator-value">{{ processingResultAdd.quantity_requested }}</div>
+                </div>
+
+                <div class="indicator-card">
+                    <div class="indicator-label">Total théorique</div>
+                    <div class="indicator-value">{{ processingResultAdd.total_theoretical }}</div>
+                </div>
+
+                <div class="indicator-card highlight">
+                    <div class="indicator-label">Total réellement Ajouter</div>
+                    <div class="indicator-value">{{ processingResultAdd.total_removed }}</div>
+                </div>
+            </div>
+
+            <!-- Tableau des détails -->
+            <div class="details-section">
+                <h2>Détail du Ajout</h2>
+                <table class="details-table">
+                    <thead>
+                        <tr>
+                            <th>Produit</th>
+                            <th>Déclinaison</th>
+                            <th class="text-right">Stock avant</th>
+                            <th class="text-right">Quantité demandée</th>
+                            <th class="text-right">Quantité Ajouter</th>
+                            <th class="text-right">Stock après</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(detail, idx) in processingResultAdd.details" :key="idx">
+                            <td>{{ detail.product_name }}</td>
+                            <td>
+                                <span v-if="detail.attribute_name" class="badge badge-info">
+                                    {{ detail.attribute_name }}
+                                </span>
+                                <span v-else class="text-muted">Principal</span>
+                            </td>
+                            <td class="text-right">{{ detail.stock_before }}</td>
+                            <td class="text-right">{{ detail.quantity_requested }}</td>
+                            <td class="text-right font-weight-bold">{{ detail.quantity_removed }}</td>
+                            <td class="text-right">{{ detail.stock_after }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
             <h1>Résumé du déstockage</h1>
 
             <!-- Indicateurs -->
@@ -180,6 +292,7 @@ onMounted(() => {
                     </tbody>
                 </table>
             </div>
+            
 
             <!-- Bouton de retour -->
             <div class="form-actions">

@@ -79,7 +79,7 @@ onMounted(() => {
     <div class="bulk-unstock-container">
         <!-- Formulaire de déstockage -->
         <div v-if="!processingResult" class="form-section">
-            <h1>Déstockage en masse par catégorie</h1>
+            <h1>REMOVE STOCK</h1>
 
             <form @submit.prevent="handleSubmit" class="unstock-form">
                 <!-- Sélection de la catégorie -->

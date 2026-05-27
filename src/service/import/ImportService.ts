@@ -370,9 +370,6 @@ export const ImportService = {
             delimiter: ',',
         })
 
-        if (parsed.data.length < 2) {
-            throw new Error('Le fichier CSV est vide ou ne contient que l\'en-tête.')
-        }
 
         const headers = parsed.data[0]
         checkColumns('fichier 3', headers, ['date', 'nom', 'email', 'pwd', 'adresse', 'achat', 'etat'])
